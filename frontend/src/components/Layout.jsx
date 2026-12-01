@@ -1,5 +1,7 @@
+import { useState } from 'react';
 import { NavLink, Outlet } from 'react-router-dom';
 import { firstName, useCurrentPersona } from '../context/CurrentPersonaContext';
+import { useAuth } from '../context/AuthContext.jsx';
 
 const tabBase =
   'whitespace-nowrap rounded-lg px-space-md py-space-sm font-label-lg text-label-lg transition-colors';
@@ -39,7 +41,18 @@ function PersonaSelector() {
 
 function Layout() {
   const { currentPersona } = useCurrentPersona();
+  const { user, signOut } = useAuth();
+  const [logoutError, setLogoutError] = useState('');
   const fichaLabel = currentPersona ? `Ficha de ${firstName(currentPersona)}` : 'Ficha de la persona';
+
+  const handleSignOut = async () => {
+    setLogoutError('');
+    try {
+      await signOut();
+    } catch {
+      setLogoutError('No pudimos cerrar sesión. Intentá de nuevo.');
+    }
+  };
 
   return (
     <div className="flex min-h-screen flex-col bg-surface font-body-md text-body-md text-on-surface print:bg-white">
@@ -53,9 +66,20 @@ function Layout() {
           </div>
           <PersonaSelector />
         </div>
+        {logoutError && (
+          <p
+            role="alert"
+            className="mx-auto max-w-[1120px] px-gutter pb-space-sm font-body-sm text-body-sm text-error sm:px-gutter-desktop"
+          >
+            {logoutError}
+          </p>
+        )}
         <div className="w-full bg-surface-container-lowest shadow-[0_1px_4px_rgba(0,0,0,0.02)]">
-          <div className="mx-auto max-w-[1120px] px-gutter sm:px-gutter-desktop">
-            <nav aria-label="Secciones" className="flex items-center gap-space-xs overflow-x-auto py-space-xs">
+          <div className="mx-auto flex max-w-[1120px] items-center gap-space-xs px-gutter sm:gap-space-md sm:px-gutter-desktop">
+            <nav
+              aria-label="Secciones"
+              className="flex min-w-0 flex-1 items-center gap-space-xs overflow-x-auto py-space-xs"
+            >
               <NavLink to="/hoy" className={navClass}>
                 Hoy
               </NavLink>
@@ -69,6 +93,24 @@ function Layout() {
                 {fichaLabel}
               </NavLink>
             </nav>
+            <div className="flex shrink-0 items-center gap-space-xs">
+              <span
+                title={user?.email ?? ''}
+                className="max-w-20 truncate font-label-sm text-label-sm text-on-surface-variant sm:max-w-40 sm:font-label-md sm:text-label-md"
+              >
+                {user?.email}
+              </span>
+              <button
+                type="button"
+                onClick={handleSignOut}
+                className="inline-flex min-h-12 shrink-0 items-center justify-center gap-space-xs rounded-lg px-space-xs font-label-sm text-label-sm text-primary transition-colors hover:bg-surface-container sm:px-space-md sm:font-label-md sm:text-label-md"
+              >
+                <span className="material-symbols-outlined text-[20px]" aria-hidden="true">
+                  logout
+                </span>
+                Salir
+              </button>
+            </div>
           </div>
         </div>
       </header>
