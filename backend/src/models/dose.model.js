@@ -4,7 +4,6 @@ import {
   formatTime,
   formatTimestamp,
   isUuid,
-  nullIfNotFound,
   parseDate,
   parseTime
 } from '../lib/serialize.js';
@@ -20,8 +19,14 @@ function serialize(dose) {
   };
 }
 
-async function getAll({ medicacionIds, fecha } = {}) {
-  const where = {};
+const ownedMedication = (caregiverId) => ({
+  medicacion: {
+    is: { persona: { is: { cuidador_id: caregiverId } } }
+  }
+});
+
+async function getAll({ medicacionIds, fecha } = {}, caregiverId) {
+  const where = { ...ownedMedication(caregiverId) };
   if (medicacionIds) where.medicacion_id = { in: medicacionIds.filter(isUuid) };
   if (fecha) where.fecha = parseDate(fecha);
 
@@ -32,16 +37,30 @@ async function getAll({ medicacionIds, fecha } = {}) {
   return doses.map(serialize);
 }
 
-async function getById(id) {
+async function getById(id, caregiverId) {
   if (!isUuid(id)) return null;
-  const dose = await prisma.toma.findUnique({ where: { id } });
+  const dose = await prisma.toma.findFirst({
+    where: { id, ...ownedMedication(caregiverId) }
+  });
   return dose ? serialize(dose) : null;
 }
 
 // Devuelve { dose, created } para que el controller elija 201 o 200.
-async function upsert({ horario_id, medicacion_id, fecha, hora_programada, estado }) {
+async function upsert(
+  { horario_id, medicacion_id, fecha, hora_programada, estado },
+  caregiverId
+) {
   const now = new Date();
   const day = parseDate(fecha);
+  const schedule = await prisma.horario_toma.findFirst({
+    where: {
+      id: horario_id,
+      medicacion_id,
+      medicacion: { is: { persona: { is: { cuidador_id: caregiverId } } } }
+    },
+    select: { id: true }
+  });
+  if (!schedule) return null;
 
   try {
     const dose = await prisma.toma.create({
@@ -59,21 +78,42 @@ async function upsert({ horario_id, medicacion_id, fecha, hora_programada, estad
     // P2002: ya había una toma para ese horario y fecha. El UNIQUE evita duplicados
     // aunque lleguen dos registros a la vez.
     if (error.code !== 'P2002') throw error;
+    const existing = await prisma.toma.findFirst({
+      where: {
+        horario_id,
+        fecha: day,
+        ...ownedMedication(caregiverId)
+      }
+    });
+    if (!existing) throw error;
     const dose = await prisma.toma.update({
-      where: { horario_id_fecha: { horario_id, fecha: day } },
+      where: { id: existing.id },
       data: { estado, registrada_at: now }
     });
     return { dose: serialize(dose), created: false };
   }
 }
 
-async function remove(id) {
+async function remove(id, caregiverId) {
   if (!isUuid(id)) return null;
-  const dose = await nullIfNotFound(prisma.toma.delete({ where: { id } }));
-  return dose ? serialize(dose) : null;
+  const dose = await prisma.toma.findFirst({
+    where: { id, ...ownedMedication(caregiverId) }
+  });
+  if (!dose) return null;
+  const result = await prisma.toma.deleteMany({
+    where: { id, ...ownedMedication(caregiverId) }
+  });
+  return result.count ? serialize(dose) : null;
 }
 
 // Lo resuelve Postgres (ON DELETE CASCADE desde medicacion).
-async function removeByMedication(medicacionId) {}
+async function removeByMedication(medicacionId, caregiverId) {
+  return prisma.toma.deleteMany({
+    where: {
+      medicacion_id: medicacionId,
+      ...ownedMedication(caregiverId)
+    }
+  });
+}
 
 export default { getAll, getById, upsert, remove, removeByMedication };

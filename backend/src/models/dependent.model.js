@@ -3,15 +3,12 @@ import {
   formatDate,
   formatTimestamp,
   isUuid,
-  nullIfNotFound,
   parseDate,
   parseText,
   toChanges,
   toRow
 } from '../lib/serialize.js';
 
-// Cuidador fijo: lo crea prisma/seed.js.
-const caregiverId = '00000000-0000-4000-8000-000000000001';
 const columns = {
   nombre_completo: parseText,
   fecha_nacimiento: parseDate,
@@ -46,20 +43,23 @@ function serialize(dependent) {
   };
 }
 
-async function getAll() {
+async function getAll(caregiverId) {
   const dependents = await prisma.persona_a_cargo.findMany({
+    where: { cuidador_id: caregiverId },
     orderBy: [{ created_at: 'asc' }, { id: 'asc' }]
   });
   return dependents.map(serialize);
 }
 
-async function getById(id) {
+async function getById(id, caregiverId) {
   if (!isUuid(id)) return null;
-  const dependent = await prisma.persona_a_cargo.findUnique({ where: { id } });
+  const dependent = await prisma.persona_a_cargo.findFirst({
+    where: { id, cuidador_id: caregiverId }
+  });
   return dependent ? serialize(dependent) : null;
 }
 
-async function create(data) {
+async function create(data, caregiverId) {
   const now = new Date();
   const dependent = await prisma.persona_a_cargo.create({
     data: {
@@ -72,20 +72,30 @@ async function create(data) {
   return serialize(dependent);
 }
 
-async function update(id, data) {
+async function update(id, data, caregiverId) {
   if (!isUuid(id)) return null;
-  const dependent = await nullIfNotFound(
-    prisma.persona_a_cargo.update({
-      where: { id },
-      data: { ...toChanges(columns, data), updated_at: new Date() }
-    })
-  );
+  const result = await prisma.persona_a_cargo.updateMany({
+    where: { id, cuidador_id: caregiverId },
+    data: { ...toChanges(columns, data), updated_at: new Date() }
+  });
+  if (!result.count) return null;
+  const dependent = await prisma.persona_a_cargo.findFirst({
+    where: { id, cuidador_id: caregiverId }
+  });
   return dependent ? serialize(dependent) : null;
 }
 
-async function remove(id) {
+async function remove(id, caregiverId) {
   if (!isUuid(id)) return null;
-  const dependent = await nullIfNotFound(prisma.persona_a_cargo.delete({ where: { id } }));
+  const dependent = await prisma.persona_a_cargo.findFirst({
+    where: { id, cuidador_id: caregiverId }
+  });
+  if (!dependent) return null;
+
+  const result = await prisma.persona_a_cargo.deleteMany({
+    where: { id, cuidador_id: caregiverId }
+  });
+  if (!result.count) return null;
   return dependent ? serialize(dependent) : null;
 }
 

@@ -4,7 +4,8 @@ const endpoints = [
   {
     nombre: 'Estado del servidor',
     endpoint: 'GET /api/health',
-    detalle: 'Indica si la API está funcionando.'
+    detalle:
+      'Indica si la API está funcionando. Es la única ruta pública de /api; las demás requieren Authorization: Bearer <access_token>.'
   },
 
   {

@@ -1,5 +1,6 @@
 import doseModel from '../models/dose.model.js';
 import medicationModel from '../models/medication.model.js';
+import { isUuid } from '../lib/serialize.js';
 import { isNonEmptyString, isValidDate } from '../utils/validators.js';
 
 const validStates = ['tomada', 'omitida'];
@@ -17,11 +18,11 @@ async function getAll(req, res) {
 
   let medicacionIds;
   if (personaId) {
-    const medications = await medicationModel.getAll(personaId);
+    const medications = await medicationModel.getAll(personaId, req.user.id);
     medicacionIds = medications.map((medication) => medication.id);
   }
 
-  const doses = await doseModel.getAll({ medicacionIds, fecha });
+  const doses = await doseModel.getAll({ medicacionIds, fecha }, req.user.id);
   return res.status(200).json({ status: 'success', data: doses });
 }
 
@@ -31,6 +32,9 @@ async function register(req, res) {
   if (!isNonEmptyString(body.horario_id)) {
     return sendBadRequest(res, 'horario_id es obligatorio');
   }
+  if (!isUuid(body.horario_id)) {
+    return sendBadRequest(res, 'horario_id debe ser un UUID válido');
+  }
   if (!isValidDate(body.fecha)) {
     return sendBadRequest(res, 'fecha es obligatoria con formato YYYY-MM-DD');
   }
@@ -38,24 +42,34 @@ async function register(req, res) {
     return sendBadRequest(res, 'estado debe ser uno de: tomada, omitida');
   }
 
-  const found = await medicationModel.getSchedule(body.horario_id);
+  const found = await medicationModel.getSchedule(body.horario_id, req.user.id);
   if (!found) {
-    return sendBadRequest(res, 'horario_id debe corresponder a un horario existente');
+    return res.status(404).json({
+      status: 'error',
+      data: { message: 'Horario no encontrado' }
+    });
   }
 
-  const { dose, created } = await doseModel.upsert({
+  const result = await doseModel.upsert({
     horario_id: found.schedule.id,
     medicacion_id: found.medication.id,
     fecha: body.fecha,
     hora_programada: found.schedule.hora,
     estado: body.estado
-  });
+  }, req.user.id);
+  if (!result) {
+    return res.status(404).json({
+      status: 'error',
+      data: { message: 'Horario no encontrado' }
+    });
+  }
+  const { dose, created } = result;
   return res.status(created ? 201 : 200).json({ status: 'success', data: dose });
 }
 
 // DELETE /doses/:id — deshacer un registro.
 async function remove(req, res) {
-  const dose = await doseModel.remove(req.params.id);
+  const dose = await doseModel.remove(req.params.id, req.user.id);
   if (!dose) {
     return res.status(404).json({
       status: 'error',

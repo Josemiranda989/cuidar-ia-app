@@ -2,6 +2,7 @@ import dependentModel from '../models/dependent.model.js';
 import doctorModel from '../models/doctor.model.js';
 import doseModel from '../models/dose.model.js';
 import medicationModel from '../models/medication.model.js';
+import { isUuid } from '../lib/serialize.js';
 import {
   isNonEmptyString,
   isValidAmount,
@@ -29,6 +30,9 @@ function sendNotFound(res) {
 
 // Valida los campos presentes en el body, igual para POST y PATCH.
 function validateFields(body) {
+  if (Object.hasOwn(body, 'persona_id') && !isUuid(body.persona_id)) {
+    return 'persona_id debe ser un UUID válido';
+  }
   for (const field of ['droga', 'concentracion']) {
     if (Object.hasOwn(body, field) && !isNonEmptyString(body[field])) {
       return `${field} debe ser un texto no vacío`;
@@ -65,36 +69,42 @@ function validateFields(body) {
   return null;
 }
 
-async function validatePerson(personaId) {
-  return typeof personaId === 'string' && (await dependentModel.getById(personaId));
+async function validatePerson(personaId, caregiverId) {
+  if (typeof personaId !== 'string') return null;
+  return dependentModel.getById(personaId, caregiverId);
 }
 
 // medico_id es opcional, pero si viene tiene que ser un médico de la misma persona.
-async function validateDoctor(medicoId, personaId) {
+async function validateDoctor(medicoId, personaId, caregiverId) {
   if (medicoId === null || medicoId === undefined || medicoId === '') return null;
-  const doctor = typeof medicoId === 'string' ? await doctorModel.getById(medicoId) : null;
-  if (!doctor || doctor.persona_id !== personaId) {
-    return 'medico_id debe corresponder a un médico de la misma persona a cargo';
+  if (!isUuid(medicoId)) return { status: 400, message: 'medico_id debe ser un UUID válido' };
+  const doctor = await doctorModel.getById(medicoId, caregiverId);
+  if (!doctor) return { status: 404, message: 'Médico no encontrado' };
+  if (doctor.persona_id !== personaId) {
+    return {
+      status: 400,
+      message: 'medico_id debe corresponder a un médico de la misma persona a cargo'
+    };
   }
   return null;
 }
 
 // Normaliza horarios y medico_id del body. Devuelve { error } o { data }.
-async function prepareRelations(body, personaId, esSos) {
+async function prepareRelations(body, personaId, esSos, caregiverId) {
   const data = { ...body };
 
   if (Object.hasOwn(body, 'horarios')) {
     const parsed = parseHorarios(body.horarios);
-    if (parsed.error) return { error: parsed.error };
+    if (parsed.error) return { error: parsed.error, status: 400 };
     if (esSos && parsed.value.length > 0) {
-      return { error: 'una medicación SOS no tiene horarios' };
+      return { error: 'una medicación SOS no tiene horarios', status: 400 };
     }
     data.horarios = parsed.value;
   }
 
   if (Object.hasOwn(body, 'medico_id')) {
-    const doctorError = await validateDoctor(body.medico_id, personaId);
-    if (doctorError) return { error: doctorError };
+    const doctorError = await validateDoctor(body.medico_id, personaId, caregiverId);
+    if (doctorError) return { error: doctorError.message, status: doctorError.status };
     data.medico_id = body.medico_id || null;
   }
 
@@ -102,12 +112,12 @@ async function prepareRelations(body, personaId, esSos) {
 }
 
 async function getAll(req, res) {
-  const medications = await medicationModel.getAll(req.query.personaId);
+  const medications = await medicationModel.getAll(req.query.personaId, req.user.id);
   return res.status(200).json({ status: 'success', data: medications });
 }
 
 async function getById(req, res) {
-  const medication = await medicationModel.getById(req.params.id);
+  const medication = await medicationModel.getById(req.params.id, req.user.id);
   if (!medication) return sendNotFound(res);
 
   return res.status(200).json({ status: 'success', data: medication });
@@ -129,37 +139,45 @@ async function create(req, res) {
   if (fieldError) {
     return res.status(400).json({ status: 'error', data: { message: fieldError } });
   }
-  if (!(await validatePerson(body.persona_id))) {
-    return res.status(400).json({
+  if (!(await validatePerson(body.persona_id, req.user.id))) {
+    return res.status(404).json({
       status: 'error',
-      data: { message: 'persona_id debe corresponder a una persona a cargo existente' }
+      data: { message: 'Persona a cargo no encontrada' }
     });
   }
 
-  const relations = await prepareRelations(body, body.persona_id, body.es_sos ?? false);
+  const relations = await prepareRelations(
+    body,
+    body.persona_id,
+    body.es_sos ?? false,
+    req.user.id
+  );
   if (relations.error) {
-    return res.status(400).json({ status: 'error', data: { message: relations.error } });
+    return res
+      .status(relations.status)
+      .json({ status: 'error', data: { message: relations.error } });
   }
 
-  const medication = await medicationModel.create(relations.data);
+  const medication = await medicationModel.create(relations.data, req.user.id);
+  if (!medication) return sendNotFound(res);
   return res.status(201).json({ status: 'success', data: medication });
 }
 
 async function update(req, res) {
+  const current = await medicationModel.getById(req.params.id, req.user.id);
+  if (!current) return sendNotFound(res);
+
   const body = req.body ?? {};
   const fieldError = validateFields(body);
   if (fieldError) {
     return res.status(400).json({ status: 'error', data: { message: fieldError } });
   }
-  if (Object.hasOwn(body, 'persona_id') && !(await validatePerson(body.persona_id))) {
-    return res.status(400).json({
+  if (Object.hasOwn(body, 'persona_id') && !(await validatePerson(body.persona_id, req.user.id))) {
+    return res.status(404).json({
       status: 'error',
-      data: { message: 'persona_id debe corresponder a una persona a cargo existente' }
+      data: { message: 'Persona a cargo no encontrada' }
     });
   }
-
-  const current = await medicationModel.getById(req.params.id);
-  if (!current) return sendNotFound(res);
 
   const personaId = body.persona_id ?? current.persona_id;
   const esSos = Object.hasOwn(body, 'es_sos') ? body.es_sos : current.es_sos;
@@ -168,19 +186,22 @@ async function update(req, res) {
     personaId !== current.persona_id && !Object.hasOwn(body, 'medico_id')
       ? { ...body, medico_id: null }
       : body;
-  const relations = await prepareRelations(relationsBody, personaId, esSos);
+  const relations = await prepareRelations(relationsBody, personaId, esSos, req.user.id);
   if (relations.error) {
-    return res.status(400).json({ status: 'error', data: { message: relations.error } });
+    return res
+      .status(relations.status)
+      .json({ status: 'error', data: { message: relations.error } });
   }
 
-  const medication = await medicationModel.update(req.params.id, relations.data);
+  const medication = await medicationModel.update(req.params.id, relations.data, req.user.id);
+  if (!medication) return sendNotFound(res);
   return res.status(200).json({ status: 'success', data: medication });
 }
 
 async function remove(req, res) {
-  const medication = await medicationModel.remove(req.params.id);
+  const medication = await medicationModel.remove(req.params.id, req.user.id);
   if (!medication) return sendNotFound(res);
-  await doseModel.removeByMedication(medication.id);
+  await doseModel.removeByMedication(medication.id, req.user.id);
 
   return res.status(200).json({ status: 'success', data: medication });
 }

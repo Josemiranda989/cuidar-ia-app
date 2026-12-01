@@ -10,6 +10,8 @@ if (!url) {
 if (!['localhost', '127.0.0.1', '[::1]'].includes(new URL(url).hostname)) {
   throw new Error('TEST_DATABASE_URL tiene que apuntar a una base local.');
 }
+process.env.NODE_ENV = 'test';
+delete process.env.SUPABASE_URL;
 process.env.DATABASE_URL = url;
 
 const { default: prisma } = await import('../src/lib/prisma.js');

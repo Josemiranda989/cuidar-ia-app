@@ -4,7 +4,6 @@ import {
   formatDecimal,
   formatTime,
   isUuid,
-  nullIfNotFound,
   parseDate,
   parseRaw,
   parseText,
@@ -43,6 +42,9 @@ const relations = {
   horarios: { where: isActive, orderBy: { hora: 'asc' } },
   medico: true
 };
+const ownedPerson = (caregiverId) => ({
+  persona: { is: { cuidador_id: caregiverId } }
+});
 
 // La base quita horarios con varias consultas: con latencia alta, 5 s (default) puede no alcanzar.
 const transactionOptions = { maxWait: 10_000, timeout: 20_000 };
@@ -58,7 +60,7 @@ function serialize({ horarios, medico, ...medication }) {
       hora: formatTime(hora),
       dias_semana
     })),
-    medico
+    medico: medico?.persona_id === medication.persona_id ? medico : null
   };
 }
 
@@ -100,27 +102,34 @@ async function replaceSchedules(tx, medicacionId, horarios) {
   if (added.length) await tx.horario_toma.createMany({ data: added });
 }
 
-async function getAll(personaId) {
+async function getAll(personaId, caregiverId) {
   if (personaId && !isUuid(personaId)) return [];
   const medications = await prisma.medicacion.findMany({
-    where: personaId ? { persona_id: personaId } : {},
+    where: { ...ownedPerson(caregiverId), ...(personaId ? { persona_id: personaId } : {}) },
     include: relations,
     orderBy: { id: 'asc' }
   });
   return medications.map(serialize);
 }
 
-async function getById(id) {
+async function getById(id, caregiverId) {
   if (!isUuid(id)) return null;
-  const medication = await prisma.medicacion.findUnique({ where: { id }, include: relations });
+  const medication = await prisma.medicacion.findFirst({
+    where: { id, ...ownedPerson(caregiverId) },
+    include: relations
+  });
   return medication ? serialize(medication) : null;
 }
 
 // Busca un horario y la medicación a la que pertenece (para registrar tomas).
-async function getSchedule(horarioId) {
+async function getSchedule(horarioId, caregiverId) {
   if (!isUuid(horarioId)) return null;
   const found = await prisma.horario_toma.findFirst({
-    where: { id: horarioId, ...isActive },
+    where: {
+      id: horarioId,
+      ...isActive,
+      medicacion: { is: { ...ownedPerson(caregiverId) } }
+    },
     include: { medicacion: { include: relations } }
   });
   if (!found) return null;
@@ -132,57 +141,131 @@ async function getSchedule(horarioId) {
   };
 }
 
-async function create(data) {
+async function create(data, caregiverId) {
   const esSos = data.es_sos ?? false;
   const horarios = esSos ? [] : data.horarios ?? [];
-  const medication = await prisma.medicacion.create({
-    data: {
-      ...toRow(columns, data),
-      estado: data.estado ?? 'activa',
-      es_sos: esSos,
-      horarios: { create: horarios.map(toScheduleRow) }
-    },
-    include: relations
-  });
-  return serialize(medication);
+  return prisma.$transaction(async (tx) => {
+    const persona = await tx.persona_a_cargo.findFirst({
+      where: { id: data.persona_id, cuidador_id: caregiverId },
+      select: { id: true }
+    });
+    if (!persona) return null;
+
+    if (data.medico_id) {
+      const doctor = await tx.medico.findFirst({
+        where: {
+          id: data.medico_id,
+          persona_id: data.persona_id,
+          persona: { is: { cuidador_id: caregiverId } }
+        },
+        select: { id: true }
+      });
+      if (!doctor) return null;
+    }
+
+    const medication = await tx.medicacion.create({
+      data: {
+        ...toRow(columns, data),
+        estado: data.estado ?? 'activa',
+        es_sos: esSos,
+        horarios: { create: horarios.map(toScheduleRow) }
+      },
+      include: relations
+    });
+    return serialize(medication);
+  }, transactionOptions);
 }
 
-async function update(id, data) {
+async function update(id, data, caregiverId) {
   if (!isUuid(id)) return null;
 
-  const medication = await nullIfNotFound(
-    prisma.$transaction(async (tx) => {
-      const updated = await tx.medicacion.update({
-        where: { id },
-        data: toChanges(columns, data),
-        include: relations
+  const medication = await prisma.$transaction(async (tx) => {
+    const current = await tx.medicacion.findFirst({
+      where: { id, ...ownedPerson(caregiverId) },
+      include: relations
+    });
+    if (!current) return null;
+
+    const personaId = data.persona_id ?? current.persona_id;
+    const persona = await tx.persona_a_cargo.findFirst({
+      where: { id: personaId, cuidador_id: caregiverId },
+      select: { id: true }
+    });
+    if (!persona) return null;
+
+    const doctorId =
+      Object.hasOwn(data, 'medico_id')
+        ? data.medico_id
+        : personaId !== current.persona_id
+          ? null
+          : current.medico_id;
+    if (doctorId) {
+      const doctor = await tx.medico.findFirst({
+        where: {
+          id: doctorId,
+          persona_id: personaId,
+          persona: { is: { cuidador_id: caregiverId } }
+        },
+        select: { id: true }
       });
-      if (updated.es_sos) {
-        await replaceSchedules(tx, id, []);
-      } else if (Object.hasOwn(data, 'horarios')) {
-        await replaceSchedules(tx, id, data.horarios);
-      } else {
-        return updated;
-      }
-      return tx.medicacion.findUniqueOrThrow({ where: { id }, include: relations });
-    }, transactionOptions)
-  );
+      if (!doctor) return null;
+    }
+
+    const changes =
+      personaId !== current.persona_id && !Object.hasOwn(data, 'medico_id')
+        ? { ...data, medico_id: null }
+        : data;
+    const updateResult = await tx.medicacion.updateMany({
+      where: { id, ...ownedPerson(caregiverId) },
+      data: toChanges(columns, changes)
+    });
+    if (!updateResult.count) return null;
+
+    const updated = await tx.medicacion.findFirst({
+      where: { id, ...ownedPerson(caregiverId) },
+      include: relations
+    });
+    if (!updated) return null;
+
+    if (updated.es_sos) {
+      await replaceSchedules(tx, id, []);
+    } else if (Object.hasOwn(data, 'horarios')) {
+      await replaceSchedules(tx, id, data.horarios);
+    } else {
+      return updated;
+    }
+    return tx.medicacion.findFirst({
+      where: { id, ...ownedPerson(caregiverId) },
+      include: relations
+    });
+  }, transactionOptions);
   return medication ? serialize(medication) : null;
 }
 
-async function remove(id) {
+async function remove(id, caregiverId) {
   if (!isUuid(id)) return null;
-  const medication = await nullIfNotFound(
-    prisma.medicacion.delete({ where: { id }, include: relations })
-  );
-  return medication ? { ...serialize(medication), medico: null } : null;
+  const medication = await prisma.medicacion.findFirst({
+    where: { id, ...ownedPerson(caregiverId) },
+    include: relations
+  });
+  if (!medication) return null;
+
+  const result = await prisma.medicacion.deleteMany({
+    where: { id, ...ownedPerson(caregiverId) }
+  });
+  return result.count ? { ...serialize(medication), medico: null } : null;
 }
 
 // Lo resuelve Postgres (ON DELETE SET NULL desde medico).
-async function clearDoctor(medicoId) {}
+async function clearDoctor(medicoId, caregiverId) {
+  return prisma.medicacion.updateMany({
+    where: { medico_id: medicoId, ...ownedPerson(caregiverId) },
+    data: { medico_id: null }
+  });
+}
 
 // Lo resuelve Postgres (ON DELETE CASCADE desde persona_a_cargo): no quedan ids por cascadear.
-async function removeByPersona(personaId) {
+async function removeByPersona(personaId, caregiverId) {
   return [];
 }
 

@@ -28,12 +28,12 @@ function validateFields(body) {
 }
 
 async function getAll(req, res) {
-  const dependents = await dependentModel.getAll();
+  const dependents = await dependentModel.getAll(req.user.id);
   return res.status(200).json({ status: 'success', data: dependents });
 }
 
 async function getById(req, res) {
-  const dependent = await dependentModel.getById(req.params.id);
+  const dependent = await dependentModel.getById(req.params.id, req.user.id);
   if (!dependent) return sendNotFound(res);
 
   return res.status(200).json({ status: 'success', data: dependent });
@@ -48,30 +48,35 @@ async function create(req, res) {
   const fieldError = validateFields(body);
   if (fieldError) return sendBadRequest(res, fieldError);
 
-  const dependent = await dependentModel.create(body);
+  const dependent = await dependentModel.create(body, req.user.id);
   return res.status(201).json({ status: 'success', data: dependent });
 }
 
 async function update(req, res) {
+  const current = await dependentModel.getById(req.params.id, req.user.id);
+  if (!current) return sendNotFound(res);
+
   const body = req.body ?? {};
   const fieldError = validateFields(body);
   if (fieldError) return sendBadRequest(res, fieldError);
 
-  const dependent = await dependentModel.update(req.params.id, body);
+  const dependent = await dependentModel.update(req.params.id, body, req.user.id);
   if (!dependent) return sendNotFound(res);
 
   return res.status(200).json({ status: 'success', data: dependent });
 }
 
 async function remove(req, res) {
-  const dependent = await dependentModel.remove(req.params.id);
+  const dependent = await dependentModel.remove(req.params.id, req.user.id);
   if (!dependent) return sendNotFound(res);
 
   // ON DELETE CASCADE: medicaciones (con sus horarios y tomas), médicos y condiciones.
-  const medicationIds = await medicationModel.removeByPersona(dependent.id);
-  await Promise.all(medicationIds.map((id) => doseModel.removeByMedication(id)));
-  await doctorModel.removeByPersona(dependent.id);
-  await conditionModel.removeByPersona(dependent.id);
+  const medicationIds = await medicationModel.removeByPersona(dependent.id, req.user.id);
+  await Promise.all(
+    medicationIds.map((id) => doseModel.removeByMedication(id, req.user.id))
+  );
+  await doctorModel.removeByPersona(dependent.id, req.user.id);
+  await conditionModel.removeByPersona(dependent.id, req.user.id);
 
   return res.status(200).json({ status: 'success', data: dependent });
 }

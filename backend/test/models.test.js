@@ -107,10 +107,12 @@ for (const id of ['elsa-01', ids.inexistente]) {
       ['/medications', { ...baseMedication, persona_id: id }],
       ['/medications', { ...baseMedication, medico_id: id }],
       ['/doctors', { persona_id: id, nombre: 'Dr. X' }],
+      ['/conditions', { persona_id: id, tipo: 'diagnostico', descripcion: 'HTA' }],
       ['/doses', { horario_id: id, fecha: '2026-11-20', estado: 'tomada' }]
     ];
     for (const [path, payload] of refs) {
-      assert.equal((await api('POST', path, payload)).status, 400, path);
+      const expectedStatus = id === 'elsa-01' ? 400 : 404;
+      assert.equal((await api('POST', path, payload)).status, expectedStatus, path);
     }
   });
 }
@@ -136,7 +138,7 @@ test('quitar un horario con tomas no falla y conserva el historial', async () =>
     dose.body.data
   );
   // El horario quitado deja de existir para la API.
-  assert.equal((await api('POST', '/doses', payload)).status, 400);
+  assert.equal((await api('POST', '/doses', payload)).status, 404);
 
   // Volver a la misma hora crea otro horario, como con los mocks.
   const back = await api('PATCH', `/medications/${med.body.data.id}`, {
