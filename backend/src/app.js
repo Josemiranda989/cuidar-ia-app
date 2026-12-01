@@ -15,4 +15,12 @@ app.get('/', (req, res) => {
 });
 app.use('/api', indexRoutes);
 
+// Ruta inexistente: 404 en el mismo formato que el resto de la API.
+app.use((req, res) => {
+  res.status(404).json({
+    status: 'error',
+    data: { message: `No existe la ruta ${req.method} ${req.originalUrl}` }
+  });
+});
+
 export default app;
