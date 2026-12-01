@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import Spinner from '../components/Spinner.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import { supabaseConfigError } from '../lib/supabase.js';
@@ -41,7 +41,9 @@ function LoginPage() {
   const { session, loading, signIn, signUp } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
-  const [mode, setMode] = useState('login');
+  const [searchParams] = useSearchParams();
+  // La landing enlaza a /login?modo=registro para abrir directo el alta.
+  const [mode, setMode] = useState(() => (searchParams.get('modo') === 'registro' ? 'signup' : 'login'));
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -211,6 +213,18 @@ function LoginPage() {
                 : 'Iniciar sesión'}
           </button>
         </form>
+
+        <p className="mt-space-lg text-center">
+          <Link
+            to="/"
+            className="inline-flex min-h-12 items-center gap-space-xs rounded-lg px-space-md font-label-md text-label-md text-on-surface-variant transition-colors hover:bg-surface-container hover:text-primary"
+          >
+            <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
+              arrow_back
+            </span>
+            Volver al inicio
+          </Link>
+        </p>
       </section>
     </main>
   );
