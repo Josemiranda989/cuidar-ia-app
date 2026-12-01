@@ -1,0 +1,66 @@
+<template>
+  <style>
+    @font-face { font-family: "Plus Jakarta Sans"; font-weight: 600; src: url("assets/fonts/plus-jakarta-sans-latin-600-normal.woff2") format("woff2"); }
+    @font-face { font-family: "Plus Jakarta Sans"; font-weight: 700; src: url("assets/fonts/plus-jakarta-sans-latin-700-normal.woff2") format("woff2"); }
+    @font-face { font-family: "Plus Jakarta Sans"; font-weight: 800; src: url("assets/fonts/plus-jakarta-sans-latin-800-normal.woff2") format("woff2"); }
+    #root {
+      position: absolute;
+      inset: 0;
+      background: #f9f9ff;
+      font-family: "Plus Jakarta Sans", sans-serif;
+      color: #111c2d;
+    }
+    #pro-stage {
+      position: absolute;
+      inset: 0;
+    }
+    #pro-words {
+      position: absolute;
+      left: 160px;
+      top: 250px;
+      display: flex;
+      gap: 40px;
+    }
+    .pro-word {
+      font-size: 88px;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      color: #3e4947;
+    }
+    #pro-line {
+      position: absolute;
+      left: 160px;
+      top: 520px;
+      width: 1560px;
+      font-size: 84px;
+      font-weight: 700;
+      line-height: 1.15;
+      letter-spacing: -0.02em;
+    }
+    #pro-line em {
+      font-style: normal;
+      color: #005c55;
+    }
+  </style>
+  <div id="root" data-composition-id="problema" data-width="1920" data-height="1080">
+    <div id="pro-stage">
+      <div id="pro-words">
+        <span class="pro-word" id="pro-w1">Pastillas.</span>
+        <span class="pro-word" id="pro-w2">Horarios.</span>
+        <span class="pro-word" id="pro-w3">Médicos.</span>
+        <span class="pro-word" id="pro-w4">Recetas.</span>
+      </div>
+      <p id="pro-line" data-hold>Quien cuida a un familiar lleva todo eso <em>en la cabeza</em>.</p>
+    </div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    // La primera palabra ya está en el frame 0 (miniatura).
+    tl.fromTo("#pro-w1", { y: 0, opacity: 1 }, { y: 0, opacity: 1, duration: 0.01 }, 0)
+      .fromTo(["#pro-w2", "#pro-w3", "#pro-w4"], { y: 48, opacity: 0 }, { y: 0, opacity: 1, duration: 0.6, stagger: 0.7, ease: "power3.out" }, 0.6)
+      .to(".pro-word", { opacity: 0.35, duration: 0.6, ease: "power2.out" }, 3.6)
+      .fromTo("#pro-line", { y: 40, opacity: 0 }, { y: 0, opacity: 1, duration: 0.8, ease: "power3.out" }, 3.8)
+      .to("#pro-stage", { opacity: 0, duration: 0.4, ease: "power2.in" }, 9.5);
+    window.__timelines["problema"] = tl;
+  </script>
+</template>

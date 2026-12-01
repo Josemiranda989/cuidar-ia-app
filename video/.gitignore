@@ -1,0 +1,16 @@
+# Renders (el video se sube a GitHub como adjunto, no al repo)
+*.mp4
+*.mov
+*.webm
+renders/
+
+# Estado local de HyperFrames: caché, previews, locks, historial
+.hyperframes/
+.thumbnails/
+
+# Skills instaladas para agentes (se reinstalan con: npx skills add heygen-com/hyperframes)
+.agents/
+.claude/
+
+# Config local del linter de diseño
+.impeccable/

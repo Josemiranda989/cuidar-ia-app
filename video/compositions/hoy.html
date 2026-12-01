@@ -1,0 +1,109 @@
+<template>
+  <style>
+    @font-face { font-family: "Plus Jakarta Sans"; font-weight: 700; src: url("assets/fonts/plus-jakarta-sans-latin-700-normal.woff2") format("woff2"); }
+    @font-face { font-family: "Plus Jakarta Sans"; font-weight: 800; src: url("assets/fonts/plus-jakarta-sans-latin-800-normal.woff2") format("woff2"); }
+    #root {
+      position: absolute;
+      inset: 0;
+      background: #f9f9ff;
+      font-family: "Plus Jakarta Sans", sans-serif;
+      color: #111c2d;
+    }
+    #hoy-stage { position: absolute; inset: 0; }
+    .hoy-cap {
+      position: absolute;
+      left: 96px;
+      top: 300px;
+      width: 500px;
+    }
+    .hoy-eyebrow {
+      font-size: 36px;
+      font-weight: 800;
+      color: #0d766e;
+    }
+    .hoy-text {
+      margin-top: 16px;
+      font-size: 58px;
+      font-weight: 700;
+      line-height: 1.15;
+      letter-spacing: -0.02em;
+    }
+    #hoy-win {
+      position: absolute;
+      left: 660px;
+      top: 176px;
+      width: 1164px;
+      height: 728px;
+      overflow: hidden;
+      border-radius: 24px;
+      background: #f9f9ff;
+      border: 1px solid rgba(189, 201, 198, 0.6);
+      box-shadow: 0 20px 35px -5px rgba(15, 23, 42, 0.12);
+    }
+    #hoy-cam {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 1164px;
+      transform-origin: 0 0;
+    }
+    #hoy-shot { display: block; width: 1164px; }
+    .hoy-ring {
+      position: absolute;
+      border: 3px solid #0d766e;
+      border-radius: 10px;
+      opacity: 0;
+    }
+  </style>
+  <div id="root" data-composition-id="hoy" data-width="1920" data-height="1080">
+    <div id="hoy-stage">
+      <div class="hoy-cap" id="hoy-cap1">
+        <p class="hoy-eyebrow">Hoy</p>
+        <p class="hoy-text">El plan del día, toma por toma.</p>
+      </div>
+      <div class="hoy-cap" id="hoy-cap2">
+        <p class="hoy-eyebrow">Hoy</p>
+        <p class="hoy-text">Lo que toca ahora se marca con un toque.</p>
+      </div>
+      <div class="hoy-cap" id="hoy-cap3">
+        <p class="hoy-eyebrow">Hoy</p>
+        <p class="hoy-text">Médicos y medicación SOS, a mano.</p>
+      </div>
+      <div id="hoy-win" data-layout-allow-overflow data-hold>
+        <div id="hoy-cam">
+          <img id="hoy-shot" src="assets/hoy.png" alt="Pantalla Hoy de CuidAR" />
+          <!-- Coordenadas en px de la captura (2160 de ancho) x 1164/2160 -->
+          <div class="hoy-ring" id="hoy-ring" style="left: 168px; top: 482px; width: 532px; height: 46px"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <script>
+    const S0 = 1164 / 2160;
+    // Encuadre que muestra la franja [rx, rx + rw] de la captura a lo ancho de la ventana.
+    const cam = (rx, ry, rw) => {
+      const k = 2160 / rw;
+      return { scale: k, x: -rx * S0 * k, y: -ry * S0 * k };
+    };
+    const move = { duration: 0.6, ease: "power2.inOut" };
+    const tl = gsap.timeline({ paused: true });
+    tl.fromTo("#hoy-win", { y: 80, opacity: 0 }, { y: 0, opacity: 1, duration: 0.7, ease: "power3.out" }, 0)
+      .fromTo("#hoy-cam", cam(0, 0, 2160), { ...cam(0, 0, 2160), duration: 0.01 }, 0)
+      .fromTo("#hoy-cap1", { y: 30, opacity: 0 }, { y: 0, opacity: 1, duration: 0.6, ease: "power3.out" }, 0.2)
+      .fromTo(["#hoy-cap2", "#hoy-cap3"], { opacity: 0 }, { opacity: 0, duration: 0.01 }, 0)
+      // Toma en foco
+      .to("#hoy-cam", { ...cam(240, 560, 1170), ...move }, 3.5)
+      .to("#hoy-cap1", { opacity: 0, duration: 0.3, ease: "power2.in" }, 3.5)
+      .fromTo("#hoy-cap2", { y: 30, opacity: 0 }, { y: 0, opacity: 1, duration: 0.6, ease: "power3.out" }, 3.8)
+      .fromTo("#hoy-ring", { opacity: 0, scale: 1.08 }, { opacity: 1, scale: 1, duration: 0.4, ease: "power3.out" }, 4.4)
+      .to("#hoy-ring", { opacity: 0, duration: 0.3 }, 7.3)
+      // Lateral: contactos y SOS
+      .to("#hoy-cam", { ...cam(990, 470, 1170), ...move }, 7.6)
+      .to("#hoy-cap2", { opacity: 0, duration: 0.3, ease: "power2.in" }, 7.6)
+      .fromTo("#hoy-cap3", { y: 30, opacity: 0 }, { y: 0, opacity: 1, duration: 0.6, ease: "power3.out" }, 7.9)
+      // Vuelta al total
+      .to("#hoy-cam", { ...cam(0, 0, 2160), ...move }, 11.6)
+      .to("#hoy-stage", { opacity: 0, duration: 0.4, ease: "power2.in" }, 13.5);
+    window.__timelines["hoy"] = tl;
+  </script>
+</template>

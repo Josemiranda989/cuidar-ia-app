@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1920, height=1080" />
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+    <style>
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        width: 1920px;
+        height: 1080px;
+        overflow: hidden;
+        background: #f9f9ff;
+      }
+      #root {
+        position: relative;
+        width: 100%;
+        height: 100%;
+      }
+      #bg {
+        position: absolute;
+        inset: 0;
+        background: #f9f9ff;
+      }
+    </style>
+  </head>
+  <body>
+    <!-- CuidAR · video de presentación (75 s). Guion y reglas en SPEC.md. -->
+    <div
+      id="root"
+      data-composition-id="main"
+      data-start="0"
+      data-duration="75"
+      data-width="1920"
+      data-height="1080"
+    >
+      <div id="bg"></div>
+      <div id="problema" data-composition-id="problema" data-composition-src="compositions/problema.html"
+        data-start="0" data-duration="10" data-track-index="0" data-track-kind="graphics"
+        data-width="1920" data-height="1080"></div>
+      <div id="solucion" data-composition-id="solucion" data-composition-src="compositions/solucion.html"
+        data-start="10" data-duration="10" data-track-index="0" data-track-kind="graphics"
+        data-width="1920" data-height="1080"></div>
+      <div id="hoy" data-composition-id="hoy" data-composition-src="compositions/hoy.html"
+        data-start="20" data-duration="14" data-track-index="0" data-track-kind="graphics"
+        data-width="1920" data-height="1080"></div>
+      <div id="vademecum" data-composition-id="vademecum" data-composition-src="compositions/vademecum.html"
+        data-start="34" data-duration="13" data-track-index="0" data-track-kind="graphics"
+        data-width="1920" data-height="1080"></div>
+      <div id="ficha" data-composition-id="ficha" data-composition-src="compositions/ficha.html"
+        data-start="47" data-duration="13" data-track-index="0" data-track-kind="graphics"
+        data-width="1920" data-height="1080"></div>
+      <div id="stack" data-composition-id="stack" data-composition-src="compositions/stack.html"
+        data-start="60" data-duration="10" data-track-index="0" data-track-kind="graphics"
+        data-width="1920" data-height="1080"></div>
+      <div id="cierre" data-composition-id="cierre" data-composition-src="compositions/cierre.html"
+        data-start="70" data-duration="5" data-track-index="0" data-track-kind="graphics"
+        data-width="1920" data-height="1080"></div>
+    </div>
+    <script>
+      window.__timelines = window.__timelines || {};
+      window.__timelines["main"] = gsap.timeline({ paused: true });
+    </script>
+  </body>
+</html>

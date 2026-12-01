@@ -1,0 +1,121 @@
+<template>
+  <style>
+    @font-face { font-family: "Plus Jakarta Sans"; font-weight: 600; src: url("assets/fonts/plus-jakarta-sans-latin-600-normal.woff2") format("woff2"); }
+    @font-face { font-family: "Plus Jakarta Sans"; font-weight: 700; src: url("assets/fonts/plus-jakarta-sans-latin-700-normal.woff2") format("woff2"); }
+    @font-face { font-family: "Plus Jakarta Sans"; font-weight: 800; src: url("assets/fonts/plus-jakarta-sans-latin-800-normal.woff2") format("woff2"); }
+    #root {
+      position: absolute;
+      inset: 0;
+      background: #f0f3ff;
+      font-family: "Plus Jakarta Sans", sans-serif;
+      color: #111c2d;
+    }
+    #stk-stage { position: absolute; inset: 0; }
+    #stk-title {
+      position: absolute;
+      left: 160px;
+      top: 170px;
+      font-size: 84px;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+    }
+    /* Línea que une los tres nodos: x 330 → 1590, y 520 */
+    .stk-seg {
+      position: absolute;
+      top: 518px;
+      height: 6px;
+      border-radius: 3px;
+      background: #0d766e;
+      transform-origin: left center;
+    }
+    #stk-seg1 { left: 330px; width: 630px; }
+    #stk-seg2 { left: 960px; width: 630px; }
+    .stk-dot {
+      position: absolute;
+      top: 496px;
+      width: 50px;
+      height: 50px;
+      margin-left: -25px;
+      border-radius: 999px;
+      background: #005c55;
+      border: 8px solid #a3faef;
+    }
+    #stk-d1 { left: 330px; }
+    #stk-d2 { left: 960px; }
+    #stk-d3 { left: 1590px; }
+    .stk-node {
+      position: absolute;
+      top: 590px;
+      width: 460px;
+      margin-left: -230px;
+      text-align: center;
+    }
+    #stk-n1 { left: 330px; }
+    #stk-n2 { left: 960px; }
+    #stk-n3 { left: 1590px; }
+    .stk-tech {
+      font-size: 56px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      line-height: 1.1;
+    }
+    .stk-host {
+      margin-top: 14px;
+      font-size: 40px;
+      font-weight: 600;
+      color: #005c55;
+    }
+    #stk-prisma {
+      position: absolute;
+      left: 1275px;
+      top: 420px;
+      transform: translateX(-50%);
+      padding: 10px 26px;
+      border-radius: 16px;
+      background: #ffffff;
+      box-shadow: 0 4px 20px -2px rgba(15, 23, 42, 0.08);
+      font-size: 36px;
+      font-weight: 700;
+      color: #3e4947;
+    }
+  </style>
+  <div id="root" data-composition-id="stack" data-width="1920" data-height="1080">
+    <div id="stk-stage" data-hold>
+      <h2 id="stk-title">Cómo está hecho</h2>
+      <div class="stk-seg" id="stk-seg1"></div>
+      <div class="stk-seg" id="stk-seg2"></div>
+      <div class="stk-dot" id="stk-d1"></div>
+      <div class="stk-dot" id="stk-d2"></div>
+      <div class="stk-dot" id="stk-d3"></div>
+      <div id="stk-prisma-wrap"><span id="stk-prisma">Prisma</span></div>
+      <div class="stk-node" id="stk-n1">
+        <p class="stk-tech">React + Vite</p>
+        <p class="stk-host">en Vercel</p>
+      </div>
+      <div class="stk-node" id="stk-n2">
+        <p class="stk-tech">Node + Express</p>
+        <p class="stk-host">en Render</p>
+      </div>
+      <div class="stk-node" id="stk-n3">
+        <p class="stk-tech">Supabase</p>
+        <p class="stk-host">Postgres + Auth</p>
+      </div>
+    </div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    const enter = { y: 0, opacity: 1, duration: 0.6, ease: "power3.out" };
+    tl.fromTo("#stk-title", { y: 30, opacity: 0 }, { ...enter }, 0.1)
+      .fromTo("#stk-d1", { scale: 0 }, { scale: 1, duration: 0.4, ease: "back.out(2)" }, 0.8)
+      .fromTo("#stk-n1", { y: 30, opacity: 0 }, { ...enter }, 0.95)
+      .fromTo("#stk-seg1", { scaleX: 0 }, { scaleX: 1, duration: 0.8, ease: "power2.inOut" }, 2.4)
+      .fromTo("#stk-d2", { scale: 0 }, { scale: 1, duration: 0.4, ease: "back.out(2)" }, 3.1)
+      .fromTo("#stk-n2", { y: 30, opacity: 0 }, { ...enter }, 3.25)
+      .fromTo("#stk-seg2", { scaleX: 0 }, { scaleX: 1, duration: 0.8, ease: "power2.inOut" }, 4.7)
+      .fromTo("#stk-prisma-wrap", { opacity: 0 }, { opacity: 1, duration: 0.4 }, 5.0)
+      .fromTo("#stk-d3", { scale: 0 }, { scale: 1, duration: 0.4, ease: "back.out(2)" }, 5.4)
+      .fromTo("#stk-n3", { y: 30, opacity: 0 }, { ...enter }, 5.55)
+      .to("#stk-stage", { opacity: 0, duration: 0.4, ease: "power2.in" }, 9.5);
+    window.__timelines["stack"] = tl;
+  </script>
+</template>
