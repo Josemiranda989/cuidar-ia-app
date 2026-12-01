@@ -2,10 +2,10 @@ import { useState } from 'react';
 import { useCurrentPersona } from '../context/CurrentPersonaContext';
 import MedicacionForm from '../components/MedicacionForm';
 import MedicacionList from '../components/MedicacionList';
-import { NoPersona, PageLoading } from '../components/StateViews';
+import { NoPersona, PageError, PageLoading } from '../components/StateViews';
 
 function VademecumPage() {
-  const { currentPersona, loading } = useCurrentPersona();
+  const { currentPersona, loading, error, reload } = useCurrentPersona();
   const [refreshTrigger, setRefreshTrigger] = useState(0);
   // Medicación cargada en el form para editar; null = modo alta.
   const [editingMed, setEditingMed] = useState(null);
@@ -17,6 +17,7 @@ function VademecumPage() {
   };
 
   if (loading) return <PageLoading label="Cargando…" />;
+  if (error) return <PageError message={error} onRetry={reload} />;
   if (!currentPersona) return <NoPersona />;
 
   return (

@@ -42,7 +42,13 @@ const thClass =
 const tdClass = 'border-b border-surface-container px-space-sm py-space-sm align-top print:border-slate-300';
 
 function FichaMedicaPage() {
-  const { currentPersona, currentPersonaId, loading: loadingPersonas } = useCurrentPersona();
+  const {
+    currentPersona,
+    currentPersonaId,
+    loading: loadingPersonas,
+    error: personasError,
+    reload: reloadPersonas,
+  } = useCurrentPersona();
   const [medications, setMedications] = useState([]);
   const [conditions, setConditions] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -77,6 +83,7 @@ function FichaMedicaPage() {
   }, [currentPersonaId, reloadKey]);
 
   if (loadingPersonas) return <PageLoading label="Cargando…" />;
+  if (personasError) return <PageError message={personasError} onRetry={reloadPersonas} />;
   if (!currentPersona) return <NoPersona />;
   if (loading) return showLoading ? <PageLoading label="Armando la ficha…" /> : null;
   if (error) return <PageError message={error} onRetry={() => setReloadKey((prev) => prev + 1)} />;

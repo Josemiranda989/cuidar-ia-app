@@ -5,14 +5,8 @@ import { getAll as getDoctors } from '../services/doctors.service';
 import * as dosesService from '../services/doses.service';
 import { firstName, useCurrentPersona } from '../context/CurrentPersonaContext';
 import { useDelayedFlag } from '../hooks/useDelayedFlag';
-import {
-  addDays,
-  currentTimeHHMM,
-  formatLongDate,
-  formatTimeOfDay,
-  toLocalISODate,
-  weekdayOf,
-} from '../utils/date';
+import { addDays, currentTimeHHMM, formatLongDate, formatTimeOfDay, toLocalISODate } from '../utils/date';
+import { buildSlots, registerAll, turnoDe } from '../utils/plan';
 import Spinner from '../components/Spinner';
 import { NoPersona, PageError, PageLoading } from '../components/StateViews';
 
@@ -23,38 +17,6 @@ const DAY_NAV = [
   { offset: 0, label: 'Hoy' },
   { offset: 1, label: 'Mañana' },
 ];
-
-// Franja del día según la hora programada (ícono + nombre, como el diseño).
-function turnoDe(hora) {
-  if (hora < '12:00') return { label: 'Mañana', icon: 'wb_sunny' };
-  if (hora < '15:00') return { label: 'Mediodía', icon: 'restaurant' };
-  if (hora < '20:00') return { label: 'Tarde', icon: 'wb_twilight' };
-  return { label: 'Noche', icon: 'nights_stay' };
-}
-
-/**
- * Arma la agenda del día: medicaciones activas, no SOS, con un horario que cae ese día
- * de la semana. Agrupa por hora y cruza con las tomas registradas.
- */
-function buildSlots(medications, doses, fecha) {
-  const weekday = weekdayOf(fecha);
-  const doseByHorario = new Map(doses.map((dose) => [dose.horario_id, dose]));
-  const byHora = new Map();
-
-  for (const med of medications) {
-    if (med.estado !== 'activa' || med.es_sos) continue;
-    for (const horario of med.horarios ?? []) {
-      if (!horario.dias_semana.includes(weekday)) continue;
-      const items = byHora.get(horario.hora) ?? [];
-      items.push({ med, horario, dose: doseByHorario.get(horario.id) ?? null });
-      byHora.set(horario.hora, items);
-    }
-  }
-
-  return [...byHora.entries()]
-    .sort(([a], [b]) => a.localeCompare(b))
-    .map(([hora, items]) => ({ hora, items, done: items.every((item) => item.dose) }));
-}
 
 function nombreDe(med) {
   return med.nombre_comercial || med.droga;
@@ -114,7 +76,13 @@ function SlotStatus({ slot, kind }) {
 }
 
 function HoyPage() {
-  const { currentPersona, currentPersonaId, loading: loadingPersonas } = useCurrentPersona();
+  const {
+    currentPersona,
+    currentPersonaId,
+    loading: loadingPersonas,
+    error: personasError,
+    reload: reloadPersonas,
+  } = useCurrentPersona();
   const today = toLocalISODate();
   const [fecha, setFecha] = useState(today);
   const [medications, setMedications] = useState([]);
@@ -219,19 +187,27 @@ function HoyPage() {
     setSuccessMsg(null);
     setPending(key);
     try {
-      const saved = await Promise.all(
-        items.map((item) => dosesService.register({ horario_id: item.horario.id, fecha, estado }))
+      // Si falla una, las que sí se guardaron igual se reflejan en pantalla.
+      const { saved, failed } = await registerAll(items, (item) =>
+        dosesService.register({ horario_id: item.horario.id, fecha, estado })
       );
       saved.forEach(applyDose);
-      setSuccessMsg(
-        estado === 'tomada'
-          ? `¡Listo! Toma registrada a las ${formatTimeOfDay(saved[0].registrada_at)} hs.`
-          : 'Toma marcada como omitida.'
-      );
-    } catch (err) {
-      setActionError(
-        err.response?.data?.data?.message || err.message || 'No se pudo registrar la toma.'
-      );
+
+      if (saved.length > 0) {
+        setSuccessMsg(
+          estado === 'tomada'
+            ? `¡Listo! Toma registrada a las ${formatTimeOfDay(saved[0].registrada_at)} hs.`
+            : 'Toma marcada como omitida.'
+        );
+      }
+      if (failed.length > 0) {
+        const err = failed[0].error;
+        const detail = err?.response?.data?.data?.message || err?.message;
+        const nombres = failed.map(({ item }) => nombreDe(item.med)).join(', ');
+        setActionError(
+          `No se pudo registrar: ${nombres}.${detail ? ` ${detail}` : ''} Intentá de nuevo.`
+        );
+      }
     } finally {
       setPending(null);
     }
@@ -252,6 +228,7 @@ function HoyPage() {
   };
 
   if (loadingPersonas) return <PageLoading label="Cargando…" />;
+  if (personasError) return <PageError message={personasError} onRetry={reloadPersonas} />;
   if (!currentPersona) return <NoPersona />;
 
   return (
