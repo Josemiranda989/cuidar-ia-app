@@ -1,29 +1,29 @@
-import axios from 'axios';
+import api from './api.js';
 
 const BASE_URL = '/api/dependents';
 
 export const getAll = async () => {
-  const res = await axios.get(BASE_URL);
+  const res = await api.get(BASE_URL);
   return res.data.data;
 };
 
 export const getById = async (id) => {
-  const res = await axios.get(`${BASE_URL}/${id}`);
+  const res = await api.get(`${BASE_URL}/${id}`);
   return res.data.data;
 };
 
 export const create = async (payload) => {
-  const res = await axios.post(BASE_URL, payload);
+  const res = await api.post(BASE_URL, payload);
   return res.data.data;
 };
 
 export const update = async (id, payload) => {
-  const res = await axios.patch(`${BASE_URL}/${id}`, payload);
+  const res = await api.patch(`${BASE_URL}/${id}`, payload);
   return res.data.data;
 };
 
 export const remove = async (id) => {
-  const res = await axios.delete(`${BASE_URL}/${id}`);
+  const res = await api.delete(`${BASE_URL}/${id}`);
   return res.data.data;
 };
 

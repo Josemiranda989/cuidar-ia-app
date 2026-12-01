@@ -2,6 +2,9 @@
 # Dependencias
 node_modules/
 
+# Archivos generados por el build
+frontend/dist/
+
 # Cliente de Prisma (se regenera con prisma generate)
 backend/src/generated/
 
